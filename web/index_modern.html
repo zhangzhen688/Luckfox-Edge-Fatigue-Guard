@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Face Guard | Luckfox</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f1115;
+            --surface-color: rgba(30, 34, 45, 0.7);
+            --primary-color: #6366f1;
+            --accent-color: #ec4899;
+            --text-primary: #ffffff;
+            --text-secondary: #9ca3af;
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --success: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(236, 72, 153, 0.15) 0px, transparent 50%);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Layout (Fixed Flexbox) */
+        .app-container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg-color);
+        }
+
+        /* Video Section - Takes available space */
+        .video-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            padding: 24px;
+            min-width: 0;
+            /* Prevent flex overflow */
+        }
+
+        /* Sidebar - Fixed width, never shrinks */
+        .sidebar {
+            width: 380px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            padding: 24px;
+            padding-left: 0;
+            background: transparent;
+            z-index: 10;
+        }
+
+        /* Video Section */
+        .video-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+        }
+
+        .video-card {
+            flex: 1;
+            background: var(--surface-color);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* Stats Overlay */
+        .stats-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            gap: 12px;
+            justify-content: space-between;
+        }
+
+        .stat-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 12px 20px;
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            flex: 1;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--primary-color);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Sidebar (Chat & Controls) */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            height: 100%;
+        }
+
+        .status-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface-color);
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            background: #ef4444;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ef4444;
+            transition: all 0.3s;
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        .chat-card {
+            flex: 1;
+            background: var(--surface-color);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+        }
+
+        .chat-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--glass-border) transparent;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--primary-color);
+            border-bottom-right-radius: 4px;
+            color: white;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: white;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary-color);
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        button {
+            background: var(--primary-color);
+            border: none;
+            border-radius: 12px;
+            padding: 0 20px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.control-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            padding: 10px 16px;
+        }
+
+        button.control-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-container">
+        <!-- Main Video Feed -->
+        <div class="video-section">
+            <div class="video-card">
+                <video id="remoteVideo" autoplay playsinline muted></video>
+                <canvas id="landmarkCanvas"></canvas>
+
+                <div class="stats-panel">
+                    <div class="stat-card">
+                        <div class="stat-label">Yaw</div>
+                        <div class="stat-value" id="val-yaw">0°</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Pitch</div>
+                        <div class="stat-value" id="val-pitch">0°</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Roll</div>
+                        <div class="stat-value" id="val-roll">0°</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">EAR</div>
+                        <div class="stat-value" id="val-ear">0.00</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="status-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="status-dot" id="connectionStatus"></div>
+                    <span style="font-weight:600; font-size:0.9rem;">System Status</span>
+                </div>
+                <button class="control-btn" id="connectBtn">Connect</button>
+            </div>
+
+            <div class="chat-card">
+                <div class="chat-header">
+                    <span>🤖 AI Assistant</span>
+                    <span style="font-size:0.7rem; opacity:0.5; margin-left:auto;">Ollama (Local)</span>
+                </div>
+                <div class="chat-messages" id="chatBox">
+                    <div class="message ai">
+                        你好！我是您的驾驶员疲劳监测助手。我已经连接到 Luckfox 设备，正在分析您的面部状态。请保持专注驾驶！
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatInput" placeholder="Type a message...">
+                    <button id="sendBtn">Send</button>
+                </div>
+                <!-- Settings Toggle -->
+                <div style="padding: 10px; font-size: 12px; color: #666; text-align: center; cursor: pointer;"
+                    onclick="toggleSettings()">
+                    ⚙️ IP Configuration
+                </div>
+                <div id="settingsPanel"
+                    style="display: none; padding: 10px; background: rgba(0,0,0,0.2); margin: 0 20px 20px 20px; border-radius: 8px;">
+                    <label style="display: block; margin-bottom: 5px; color: #aaa;">Ollama API URL:</label>
+                    <input type="text" id="ollamaUrlInput" value="http://localhost:11434/api/chat"
+                        style="width: 100%; padding: 5px; background: #333; border: 1px solid #444; color: white; border-radius: 4px;">
+                    <button onclick="saveSettings()"
+                        style="margin-top: 5px; padding: 5px 10px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer;">Save
+                        & Reload</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const WS_PORT = 4000;
+        // Dynamic OLLAMA_URL load
+        let OLLAMA_URL = localStorage.getItem('custom_ollama_url') || 'http://localhost:11434/api/chat';
+
+        // Settings Logic
+        function toggleSettings() {
+            const panel = document.getElementById('settingsPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            document.getElementById('ollamaUrlInput').value = OLLAMA_URL;
+        }
+
+        function saveSettings() {
+            const newUrl = document.getElementById('ollamaUrlInput').value.trim();
+            if (newUrl) {
+                OLLAMA_URL = newUrl;
+                localStorage.setItem('custom_ollama_url', newUrl);
+                alert("Ollama URL updated to: " + newUrl);
+                toggleSettings();
+            }
+        }
+
+        // DOM Elements
+        const video = document.getElementById('remoteVideo');
+        const canvas = document.getElementById('landmarkCanvas');
+        const ctx = canvas.getContext('2d');
+        const connectBtn = document.getElementById('connectBtn');
+        const statusDot = document.getElementById('connectionStatus');
+        const chatBox = document.getElementById('chatBox');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // State
+        let pc = null;
+        let ws = null;
+        let latestData = { yaw: 0, pitch: 0, roll: 0, ear: 0, landmarks: [] };
+        let isConnected = false;
+
+        // --- WebRTC Logic ---
+
+        function getWebSocketUrl() {
+            const host = window.location.hostname || '172.32.0.93'; // Fallback if local file
+            return `ws://${host}:${WS_PORT}`;
+        }
+
+        function initWebSocket() {
+            if (ws) ws.close();
+
+            const url = getWebSocketUrl();
+            console.log("Connecting to WS:", url);
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                console.log("WS Connected");
+                createPeerConnection();
+                updateStatus(true);
+                connectBtn.textContent = "Disconnect";
+            };
+
+            ws.onmessage = async (event) => {
+                try {
+                    // Check if message is JSON
+                    const msg = JSON.parse(event.data);
+
+                    // Handle Signaling
+                    if (msg.type === 'answer') {
+                        await pc.setRemoteDescription(new RTCSessionDescription(msg));
+                    } else if (msg.type === 'candidate') {
+                        await pc.addIceCandidate(new RTCIceCandidate({
+                            candidate: msg.candidate,
+                            sdpMid: msg.sdpMid || '0',
+                            sdpMLineIndex: msg.sdpMLineIndex || 0
+                        }));
+                    }
+                    // Handle Data Broadcast (Our custom type)
+                    else if (msg.type === 'data') {
+                        handleDataUpdate(msg);
+                    }
+                } catch (e) {
+                    // If not JSON, it might be a plain text alert from backend!
+                    console.warn("Received Alert:", event.data);
+                    if (typeof event.data === 'string' && event.data.length < 100) {
+                        // Send to Ollama for analysis (with rate limit)
+                        checkAndSendAlert(event.data);
+                    }
+                }
+            };
+
+            ws.onclose = () => {
+                console.log("WS Closed");
+                updateStatus(false);
+                connectBtn.textContent = "Connect";
+                cleanuppc();
+            };
+
+            ws.onerror = (e) => console.error("WS Error:", e);
+        }
+
+        function createPeerConnection() {
+            if (pc) pc.close();
+
+            pc = new RTCPeerConnection({
+                bundlePolicy: 'max-bundle'
+            });
+
+            // Add Transceiver for Video
+            pc.addTransceiver("video", {
+                direction: "recvonly",
+                codecs: [{
+                    mimeType: "video/H264",
+                    parameters: { "packetization-mode": 1, "profile-level-id": "64001f" }
+                }]
+            });
+
+            // Handle Track
+            pc.ontrack = (event) => {
+                console.log("Track received");
+                video.srcObject = event.streams[0];
+                video.play().catch(e => console.error("Video play failed:", e));
+            };
+
+            // Handle ICE
+            pc.onicecandidate = (event) => {
+                if (event.candidate && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        id: 'html_client', // Arbitrary ID
+                        type: 'candidate',
+                        candidate: event.candidate.candidate,
+                        sdpMid: event.candidate.sdpMid,
+                        sdpMLineIndex: event.candidate.sdpMLineIndex
+                    }));
+                }
+            };
+
+            // Handle DataChannel (Client Initiated - Server expects this)
+            const dc = pc.createDataChannel("data", { ordered: true });
+            dc.onopen = () => console.log("DataChannel Open");
+            dc.onmessage = (e) => {
+                try {
+                    const msg = JSON.parse(e.data);
+                    if (msg.type === 'data') handleDataUpdate(msg);
+                } catch (err) {
+                    // Handle text alerts via DataChannel too
+                    if (typeof e.data === 'string') {
+                        console.log("DC Alert:", e.data);
+                        checkAndSendAlert(e.data);
+                    }
+                }
+            };
+
+            startNegotiation();
+        }
+
+        async function startNegotiation() {
+            try {
+                const offer = await pc.createOffer({ offerToReceiveVideo: true });
+                await pc.setLocalDescription(offer);
+
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        id: 'html_client',
+                        type: 'offer',
+                        sdp: offer.sdp
+                    }));
+                }
+            } catch (e) {
+                console.error("Negotiation failed:", e);
+            }
+        }
+
+        function cleanuppc() {
+            if (pc) {
+                pc.close();
+                pc = null;
+            }
+        }
+
+        // --- Data Handling & Visualization ---
+
+        function handleDataUpdate(data) {
+            latestData = data;
+
+            // Update Stats
+            document.getElementById('val-yaw').textContent = data.yaw.toFixed(1) + "°";
+            document.getElementById('val-pitch').textContent = data.pitch.toFixed(1) + "°";
+            document.getElementById('val-roll').textContent = data.roll.toFixed(1) + "°";
+            document.getElementById('val-ear').textContent = data.ear.toFixed(2);
+
+            // Redraw Canvas
+            requestAnimationFrame(drawOverlay);
+        }
+
+        function drawOverlay() {
+            // Resize canvas only if dimensions change (Prevents flickering)
+            if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Landmarks
+            const landmarks = latestData.landmarks;
+            if (!landmarks || landmarks.length === 0) return;
+        }
+
+        // --- Chat Logic ---
+
+        function appendMessage(role, text) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendToOllama(text, contextOverride = null) {
+            appendMessage('user', text);
+            chatInput.value = '';
+
+            // Contextualize with face data
+            let context = `
+[System Context]
+User Face Status:
+- Looking: Yaw ${latestData.yaw.toFixed(1)}, Pitch ${latestData.pitch.toFixed(1)}
+- Fatigue: EAR ${latestData.ear.toFixed(2)} (Values < 0.25 indicate drowsiness)
+- Landmarks detected: ${latestData.landmarks.length > 0}
+User Question: ${text}
+IMPORTANT: Always reply in Chinese (Using Simplified Chinese). Be helpful but brief.
+        `.trim();
+
+            if (contextOverride) {
+                // Prepend the specific role override
+                context = contextOverride + "\n\n" + context;
+            }
+
+            // Placeholder for "Thinking..."
+            const loadingId = 'loading-' + Date.now();
+            appendMessage('ai', 'Thinking...');
+            const loadingMsg = chatBox.lastElementChild;
+            loadingMsg.id = loadingId;
+
+            try {
+                const response = await fetch(OLLAMA_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: "qwen3:1.7b",
+                        messages: [
+                            { role: "system", content: context },
+                            { role: "user", content: text }
+                        ],
+                        stream: false
+                    })
+                });
+
+                const data = await response.json();
+                let reply = data.message ? data.message.content : (data.response || "No response");
+
+                // Filter out <think> tags (Chain of Thought)
+                reply = reply.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
+                document.getElementById(loadingId).textContent = reply;
+
+            } catch (e) {
+                document.getElementById(loadingId).textContent = "Error:连接失败 (" + e.message + "). 请检查：PowerShell 窗口是不是被关掉了？请保持它一直开启！";
+                console.error(e);
+            }
+        }
+
+        // Rate Limiting for Alerts
+        let lastAlertTime = 0;
+        const ALERT_COOLDOWN = 10000; // 10 seconds
+
+        sendBtn.onclick = () => {
+            const text = chatInput.value.trim();
+            if (text) sendToOllama(text);
+        };
+
+        chatInput.onkeypress = (e) => {
+            if (e.key === 'Enter') sendBtn.click();
+        };
+
+        function checkAndSendAlert(text) {
+            const now = Date.now();
+            if (now - lastAlertTime > ALERT_COOLDOWN) {
+                lastAlertTime = now;
+                // Context for the AI
+                const driverSafetyContext = "你是一个驾驶员疲劳监测助手。你的职责是时刻关注驾驶员的状态。当收到‘打瞌睡’或‘不专心’的报警时，请立即给出简短、有力的中文安全提示（20字以内），语气要急促且严肃，用来唤醒驾驶员。例如：‘醒醒！别睡了！’或‘看路！危险！’";
+                sendToOllama(text, driverSafetyContext);
+            } else {
+                console.log("Alert ignored (cooldown):", text);
+            }
+        }
+
+        // --- Controls ---
+
+        function updateStatus(connected) {
+            isConnected = connected;
+            statusDot.className = connected ? 'status-dot connected' : 'status-dot';
+        }
+
+        connectBtn.onclick = () => {
+            if (isConnected) {
+                if (ws) ws.close();
+                cleanuppc();
+            } else {
+                initWebSocket();
+            }
+        };
+
+        // Auto connect
+        // setTimeout(initWebSocket, 1000); 
+
+    </script>
+</body>
+
+</html>

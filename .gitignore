@@ -1,0 +1,25 @@
+# Build and IDE folders
+build/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# SDK and Toolchain paths (handled by Env vars)
+# Assuming SDK_PATH is external, but if copied inside, ignore it
+# 3rdparty libraries are included in repo as they are specific to RV1106
+
+# OS specifics
+.DS_Store
+Thumbs.db
+
+# Temp files
+/tmp/
+*.log
+*.mp3
+
+# Python venv
+venv/
+.venv/
+__pycache__/
+*.pyc
